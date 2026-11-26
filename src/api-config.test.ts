@@ -2,8 +2,8 @@
  * api-config.test.ts - Tests for API configuration loader
  */
 
-import { describe, test, expect } from "bun:test";
-import { loadConfig, getConfigPath, CONFIG_TEMPLATE, type ApiConfig } from "./api-config";
+import { describe, test, expect } from "./testing.ts";
+import { loadConfig, getConfigPath, CONFIG_TEMPLATE, type ApiConfig } from "./api-config.ts";
 import { join } from "path";
 import { mkdirSync, writeFileSync, unlinkSync, existsSync, rmSync } from "fs";
 import { tmpdir } from "os";

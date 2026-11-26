@@ -2,8 +2,8 @@
  * api-client.test.ts - Tests for HTTP client with retry logic
  */
 
-import { describe, test, expect, mock, beforeEach, afterEach } from "bun:test";
-import { fetchWithRetry, postJSON, type FetchConfig } from "./api-client";
+import { describe, test, expect, mock, beforeEach, afterEach } from "./testing.ts";
+import { fetchWithRetry, postJSON, type FetchConfig } from "./api-client.ts";
 
 describe("api-client", () => {
   const defaultConfig: FetchConfig = {

@@ -19,7 +19,11 @@ Keep this managed block so 'openspec update' can refresh the instructions.
 
 # QMD - Query Markup Documents
 
-Use Bun instead of Node.js (`bun` not `node`, `bun install` not `npm install`).
+Use Node.js, not Bun (`node` not `bun`, `npm install` not `bun install`).
+
+The TypeScript sources run directly on Node's type stripping — **no build step**.
+Anything that needs transpiling (`enum`, `namespace`, constructor parameter properties,
+`import.meta.main`) must be rewritten instead of adding a bundler.
 
 ## Commands
 
@@ -133,8 +137,9 @@ qmd multi-get "#abc123, #def456"
 ## Development
 
 ```sh
-bun src/qmd.ts <command>   # Run from source
-bun link               # Install globally as 'qmd'
+node --experimental-strip-types src/qmd.ts <command>   # Run from source
+npm test                                               # node --test src/*.test.ts
+npm link                                               # Install globally as 'qmd'
 ```
 
 ## Architecture
@@ -154,5 +159,6 @@ bun link               # Install globally as 'qmd'
 
 ## Do NOT compile
 
-- Never run `bun build --compile` - it overwrites the shell wrapper and breaks sqlite-vec
-- The `qmd` file is a shell script that runs `bun src/qmd.ts` - do not replace it
+- There is no compile step: `qmd` is a shell wrapper that execs `node src/qmd.ts`
+- Keep the wrapper — it resolves symlinks and finds node when PATH is minimal
+- `better-sqlite3` is a native module: it carries FTS5, which Node's built-in `node:sqlite` lacks

@@ -9,6 +9,7 @@
  */
 
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { pathToFileURL } from "node:url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import {
@@ -19,8 +20,8 @@ import {
   DEFAULT_QUERY_MODEL,
   DEFAULT_RERANK_MODEL,
   DEFAULT_MULTI_GET_MAX_BYTES,
-} from "./store.js";
-import type { RankedResult } from "./store.js";
+} from "./store.ts";
+import type { RankedResult } from "./store.ts";
 
 // =============================================================================
 // Types for structured content
@@ -621,6 +622,6 @@ You can also access documents directly via the \`qmd://\` URI scheme:
 }
 
 // Run if this is the main module
-if (import.meta.main) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   startMcpServer().catch(console.error);
 }

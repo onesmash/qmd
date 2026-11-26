@@ -1,6 +1,9 @@
-#!/usr/bin/env bun
-import { Database } from "bun:sqlite";
-import { Glob, $ } from "bun";
+#!/usr/bin/env -S node --disable-warning=ExperimentalWarning
+
+import { Database } from "./sqlite.ts";
+import { pathToFileURL } from "node:url";
+import { spawn } from "node:child_process";
+import { Glob } from "./glob.ts";
 import { parseArgs } from "util";
 import { readFileSync, statSync, writeFileSync, mkdirSync, existsSync } from "fs";
 import { join } from "path";
@@ -66,17 +69,18 @@ import {
   DEFAULT_MULTI_GET_MAX_BYTES,
   createStore,
   getDefaultDbPath,
-} from "./store.js";
-import { getDefaultApiClient, disposeDefaultApiClient, withLLMSession, type ILLMSession, type RerankDocument, type Queryable, type QueryType } from "./llm.js";
-import type { SearchResult, RankedResult } from "./store.js";
+} from "./store.ts";
+import { getDefaultApiClient, disposeDefaultApiClient, withLLMSession, type ILLMSession, type RerankDocument, type Queryable, type QueryType } from "./llm.ts";
+import type { SearchResult, RankedResult } from "./store.ts";
 import {
   formatSearchResults,
   formatDocuments,
   escapeXml,
   escapeCSV,
   type OutputFormat,
-} from "./formatter.js";
+} from "./formatter.ts";
 import {
+
   getCollection as getCollectionFromYaml,
   listCollections as yamlListCollections,
   addContext as yamlAddContext,
@@ -84,7 +88,18 @@ import {
   setGlobalContext,
   listAllContexts,
   setConfigIndexName,
-} from "./collections.js";
+} from "./collections.ts";
+
+function collectStream(stream: NodeJS.ReadableStream | null): Promise<string> {
+  if (!stream) return Promise.resolve("");
+  return new Promise((resolve, reject) => {
+    let data = "";
+    stream.setEncoding("utf8");
+    stream.on("data", (chunk: string) => { data += chunk; });
+    stream.on("end", () => resolve(data));
+    stream.on("error", reject);
+  });
+}
 
 // Enable production mode - allows using default database path
 // Tests must set INDEX_PATH or use createStore() with explicit path
@@ -305,7 +320,6 @@ function showStatus(): void {
 
   // Try to show configured models
   try {
-    const { loadConfig } = require("./api-config.js");
     const config = loadConfig();
     console.log(`${c.bold}Models${c.reset}`);
     console.log(`  Embedding: ${config.embedding.model}`);
@@ -415,15 +429,18 @@ async function updateCollections(): Promise<void> {
     if (yamlCol?.update) {
       console.log(`${c.dim}    Running update command: ${yamlCol.update}${c.reset}`);
       try {
-        const proc = Bun.spawn(["/usr/bin/env", "bash", "-c", yamlCol.update], {
+        const proc = spawn("/usr/bin/env", ["bash", "-c", yamlCol.update], {
           cwd: col.pwd,
-          stdout: "pipe",
-          stderr: "pipe",
+          stdio: ["ignore", "pipe", "pipe"],
         });
 
-        const output = await new Response(proc.stdout).text();
-        const errorOutput = await new Response(proc.stderr).text();
-        const exitCode = await proc.exited;
+        // 先挂 close 再等流，否则子进程先退出时 close 事件没人接
+        const closed = new Promise<number>((resolve) => proc.on("close", (code) => resolve(code ?? 1)));
+        const [output, errorOutput, exitCode] = await Promise.all([
+          collectStream(proc.stdout),
+          collectStream(proc.stderr),
+          closed,
+        ]);
 
         if (output.trim()) {
           console.log(output.trim().split('\n').map(l => `    ${l}`).join('\n'));
@@ -1315,7 +1332,7 @@ async function collectionAdd(pwd: string, globPattern: string, name?: string): P
   }
 
   // Add to YAML config
-  const { addCollection } = await import("./collections.js");
+  const { addCollection } = await import("./collections.ts");
   addCollection(collName, pwd, globPattern);
 
   // Create the collection and index files
@@ -2305,7 +2322,7 @@ async function querySearch(query: string, opts: OutputOptions, embedModel: strin
 // Parse CLI arguments using util.parseArgs
 function parseCLI() {
   const { values, positionals } = parseArgs({
-    args: Bun.argv.slice(2), // Skip bun and script path
+    args: process.argv.slice(2), // Skip bun and script path
     options: {
       // Global options
       index: {
@@ -2430,7 +2447,6 @@ function showHelp(): void {
   console.log("");
   console.log("Models (configured in ~/.config/qmd/api.yml):");
   try {
-    const { loadConfig } = require("./api-config.js");
     const config = loadConfig();
     console.log(`  Embedding: ${config.embedding.model}`);
     console.log(`  Reranking: ${config.rerank.model}`);
@@ -2443,7 +2459,7 @@ function showHelp(): void {
 }
 
 // Main CLI - only run if this is the main module
-if (import.meta.main) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const cli = parseCLI();
 
   if (!cli.command || cli.values.help) {
@@ -2620,7 +2636,7 @@ if (import.meta.main) {
       break;
 
     case "init": {
-      const { getConfigPath, CONFIG_TEMPLATE } = await import("./api-config.js");
+      const { getConfigPath, CONFIG_TEMPLATE } = await import("./api-config.ts");
       const configPath = getConfigPath();
       
       // Check if config already exists
@@ -2694,7 +2710,7 @@ if (import.meta.main) {
       break;
 
     case "mcp": {
-      const { startMcpServer } = await import("./mcp.js");
+      const { startMcpServer } = await import("./mcp.ts");
       await startMcpServer();
       break;
     }

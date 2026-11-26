@@ -5,10 +5,13 @@
  * These tests spawn actual qmd processes to verify end-to-end functionality.
  */
 
-import { describe, test, expect, beforeAll, afterAll, beforeEach } from "bun:test";
+import { describe, test, expect, beforeAll, afterAll, beforeEach } from "./testing.ts";
 import { mkdtemp, rm, writeFile, mkdir } from "fs/promises";
 import { tmpdir } from "os";
-import { join } from "path";
+import { join, dirname } from "path";
+import { fileURLToPath } from "node:url";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 
 // Test fixtures directory and database path
 let testDir: string;
@@ -18,7 +21,7 @@ let fixturesDir: string;
 let testCounter = 0; // Unique counter for each test run
 
 // Get the directory where this test file lives (same as qmd.ts)
-const qmdDir = import.meta.dir;
+const qmdDir = dirname(fileURLToPath(import.meta.url));
 const qmdScript = join(qmdDir, "qmd.ts");
 
 // Helper to run qmd command with test database
@@ -29,22 +32,26 @@ async function runQmd(
   const workingDir = options.cwd || fixturesDir;
   const dbPath = options.dbPath || testDbPath;
   const configDir = options.configDir || testConfigDir;
-  const proc = Bun.spawn(["bun", qmdScript, ...args], {
+  const proc = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", qmdScript, ...args], {
     cwd: workingDir,
     env: {
-      ...process.env,
+      // 去掉测试运行器注入的上下文变量：子进程继承 NODE_TEST_CONTEXT 会当成测试 worker，不执行 CLI
+      ...withoutTestContext(process.env),
       INDEX_PATH: dbPath,
       QMD_CONFIG_DIR: configDir, // Use test config directory
       PWD: workingDir, // Must explicitly set PWD since getPwd() checks this
       ...options.env,
     },
-    stdout: "pipe",
-    stderr: "pipe",
+    stdio: ["ignore", "pipe", "pipe"],
   });
 
-  const stdout = await new Response(proc.stdout).text();
-  const stderr = await new Response(proc.stderr).text();
-  const exitCode = await proc.exited;
+  // 先挂 close 再等流：子进程可能在我们读完 stdout 之前就退出，事后再挂监听会永远等不到
+  const closed = new Promise<number>((resolve) => proc.on("close", (code) => resolve(code ?? 1)));
+  const [stdout, stderr, exitCode] = await Promise.all([
+    collectStream(proc.stdout),
+    collectStream(proc.stderr),
+    closed,
+  ]);
 
   return { stdout, stderr, exitCode };
 }
@@ -438,8 +445,7 @@ describe("CLI Error Handling", () => {
     expect(exitCode).toBe(0);
 
     // The custom database should exist
-    const file = Bun.file(customDbPath);
-    expect(await file.exists()).toBe(true);
+    expect(existsSync(customDbPath)).toBe(true);
   });
 });
 
@@ -961,3 +967,19 @@ describe("status and collection list hide filesystem paths", () => {
     expect(stdout).not.toMatch(/Path:\s+\//);
   });
 });
+
+function withoutTestContext(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const { NODE_TEST_CONTEXT, NODE_OPTIONS, ...rest } = env;
+  return rest;
+}
+
+function collectStream(stream: NodeJS.ReadableStream | null): Promise<string> {
+  if (!stream) return Promise.resolve("");
+  return new Promise((resolve, reject) => {
+    let data = "";
+    stream.setEncoding("utf8");
+    stream.on("data", (chunk: string) => { data += chunk; });
+    stream.on("end", () => resolve(data));
+    stream.on("error", reject);
+  });
+}

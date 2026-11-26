@@ -11,9 +11,11 @@
  *   const store = createStore();
  */
 
-import { Database } from "bun:sqlite";
-import { Glob } from "bun";
-import { realpathSync, statSync } from "node:fs";
+import { Database } from "./sqlite.ts";
+import { createHash } from "node:crypto";
+import { loadConfig as loadApiConfig } from "./api-config.ts";
+import { Glob } from "./glob.ts";
+import { mkdirSync, realpathSync, statSync } from "node:fs";
 import * as sqliteVec from "sqlite-vec";
 import {
   getDefaultApiClient,
@@ -21,7 +23,7 @@ import {
   formatDocForEmbedding,
   type RerankDocument,
   type ILLMSession,
-} from "./llm";
+} from "./llm.ts";
 import {
   findContextForPath as collectionsFindContextForPath,
   addContext as collectionsAddContext,
@@ -35,13 +37,13 @@ import {
   setGlobalContext,
   loadConfig as collectionsLoadConfig,
   type NamedCollection,
-} from "./collections";
+} from "./collections.ts";
 
 // =============================================================================
 // Configuration
 // =============================================================================
 
-const HOME = Bun.env.HOME || "/tmp";
+const HOME = process.env.HOME || "/tmp";
 export const DEFAULT_GLOB = "**/*.md";
 export const DEFAULT_MULTI_GET_MAX_BYTES = 10 * 1024; // 10KB
 
@@ -57,8 +59,6 @@ function loadConfig(): any {
   }
 
   try {
-    // Dynamic import to avoid circular dependencies
-    const { loadConfig: loadApiConfig } = require("./api-config.js");
     cachedConfig = loadApiConfig();
     return cachedConfig;
   } catch (error) {
@@ -237,7 +237,7 @@ export function resolve(...paths: string[]): string {
     }
   } else {
     // Start with PWD or cwd, then append the first relative path
-    const pwd = normalizePathSeparators(Bun.env.PWD || process.cwd());
+    const pwd = normalizePathSeparators(process.env.PWD || process.cwd());
     
     // Extract Windows drive from PWD if present
     if (pwd.length >= 2 && /[a-zA-Z]/.test(pwd[0]!) && pwd[1] === ':') {
@@ -308,8 +308,8 @@ export function enableProductionMode(): void {
 
 export function getDefaultDbPath(indexName: string = "index"): string {
   // Always allow override via INDEX_PATH (for testing)
-  if (Bun.env.INDEX_PATH) {
-    return Bun.env.INDEX_PATH;
+  if (process.env.INDEX_PATH) {
+    return process.env.INDEX_PATH;
   }
 
   // In non-production mode (tests), require explicit path
@@ -320,9 +320,9 @@ export function getDefaultDbPath(indexName: string = "index"): string {
     );
   }
 
-  const cacheDir = Bun.env.XDG_CACHE_HOME || resolve(homedir(), ".cache");
+  const cacheDir = process.env.XDG_CACHE_HOME || resolve(homedir(), ".cache");
   const qmdCacheDir = resolve(cacheDir, "qmd");
-  try { Bun.spawnSync(["mkdir", "-p", qmdCacheDir]); } catch { }
+  try { mkdirSync(qmdCacheDir, { recursive: true }); } catch { }
   return resolve(qmdCacheDir, `${indexName}.sqlite`);
 }
 
@@ -482,7 +482,7 @@ function setSQLiteFromBrewPrefixEnv(): void {
 
   if (process.platform === "darwin") {
     // Use BREW_PREFIX for non-standard Homebrew installs (common on corporate Macs).
-    const brewPrefix = Bun.env.BREW_PREFIX || Bun.env.HOMEBREW_PREFIX;
+    const brewPrefix = process.env.BREW_PREFIX || process.env.HOMEBREW_PREFIX;
     if (brewPrefix) {
       // Homebrew can place SQLite in opt/sqlite (keg-only) or directly under the prefix.
       candidates.push(`${brewPrefix}/opt/sqlite/lib/libsqlite3.dylib`);
@@ -985,7 +985,7 @@ export function getIndexHealth(db: Database): IndexHealthInfo {
 // =============================================================================
 
 export function getCacheKey(url: string, body: object): string {
-  const hash = new Bun.CryptoHasher("sha256");
+  const hash = createHash("sha256");
   hash.update(url);
   hash.update(JSON.stringify(body));
   return hash.digest("hex");
@@ -1101,7 +1101,7 @@ export function vacuumDatabase(db: Database): void {
 // =============================================================================
 
 export async function hashContent(content: string): Promise<string> {
-  const hash = new Bun.CryptoHasher("sha256");
+  const hash = createHash("sha256");
   hash.update(content);
   return hash.digest("hex");
 }

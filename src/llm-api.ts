@@ -5,11 +5,11 @@
  * Replaces node-llama-cpp with SiliconFlow API.
  */
 
-import { postJSON, type FetchConfig } from "./api-client";
-import type { ApiConfig, EmbeddingConfig, RerankConfig } from "./api-config";
+import { postJSON, type FetchConfig } from "./api-client.ts";
+import type { ApiConfig, EmbeddingConfig, RerankConfig } from "./api-config.ts";
 
 // Re-export formatting functions (used by both local and API implementations)
-export { formatQueryForEmbedding, formatDocForEmbedding } from "./llm";
+export { formatQueryForEmbedding, formatDocForEmbedding } from "./llm.ts";
 
 // =============================================================================
 // Types
@@ -93,7 +93,11 @@ export interface RerankAdapter {
  * SiliconFlow rerank adapter
  */
 export class SiliconFlowRerankAdapter implements RerankAdapter {
-  constructor(private model: string) {}
+  private model: string;
+
+  constructor(model: string) {
+    this.model = model;
+  }
 
   formatRequest(query: string, docs: RerankDocument[]): any {
     return {
@@ -140,7 +144,10 @@ export class ApiClient {
   private fetchConfig: FetchConfig;
   private rerankAdapter: RerankAdapter;
 
-  constructor(private config: ApiConfig) {
+  private config: ApiConfig;
+
+  constructor(config: ApiConfig) {
+    this.config = config;
     this.fetchConfig = {
       timeout: config.timeout,
       maxRetries: config.max_retries,

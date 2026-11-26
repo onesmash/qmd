@@ -9,8 +9,8 @@ QMD combines BM25 full-text search, vector semantic search, and LLM reranking us
 ## Quick Start
 
 ```sh
-# Install globally
-bun install -g https://github.com/onesmash/qmd
+# Install globally（需要 Node >= 22.6，推荐 24 LTS；不再需要 bun）
+npm install -g github:onesmash/qmd
 
 # Configure API access (required)
 qmd init
@@ -291,18 +291,22 @@ All models are managed by the API provider (no local downloads or caching).
 ## Installation
 
 ```sh
-bun install -g github:onesmash/qmd
+npm install -g github:onesmash/qmd
 ```
 
-Make sure `~/.bun/bin` is in your PATH.
+要求 **Node >= 22.6**（推荐 24 LTS）。qmd 直接跑 TypeScript（Node 的类型剥离），
+没有构建步骤，也不需要 bun。装完确认 `qmd --help` 能出用法；`npm bin -g` 那个目录要在 `PATH` 里。
+
+数据库用 `better-sqlite3`（带 FTS5）＋ `sqlite-vec`（向量扩展）；
+装的时候会自动取对应平台的预编译二进制，取不到会走本地编译（需要 Xcode Command Line Tools）。
 
 ### Development
 
 ```sh
 git clone https://github.com/onesmash/qmd
 cd qmd
-bun install
-bun link
+npm install
+npm link        # 装成全局命令 qmd
 ```
 
 ## Usage

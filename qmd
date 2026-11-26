@@ -1,49 +1,9 @@
 #!/usr/bin/env bash
-# qmd - Quick Markdown Search
+# qmd - Quick Markdown Search（Node 版启动器）
+# 真正干活的是 src/qmd.ts：Node 直接跑 TypeScript（类型剥离），不需要 bun、不需要构建步骤。
 set -euo pipefail
 
-# Find bun - prefer PATH, fallback to known locations
-find_bun() {
-  # First: check if bun is in PATH and modern enough
-  if command -v bun &>/dev/null; then
-    local ver=$(bun --version 2>/dev/null || echo "0")
-    if [[ "$ver" =~ ^1\. ]]; then
-      command -v bun
-      return 0
-    fi
-  fi
-
-  # Fallback: derive paths (need HOME)
-  : "${HOME:=$(eval echo ~)}"
-
-  # If running from .bun tree, use that bun
-  if [[ "${BASH_SOURCE[0]}" == */.bun/* ]]; then
-    local bun_home="${BASH_SOURCE[0]%%/.bun/*}/.bun"
-    if [[ -x "$bun_home/bin/bun" ]]; then
-      echo "$bun_home/bin/bun"
-      return 0
-    fi
-  fi
-
-  # Check known locations
-  local candidates=(
-    "$HOME/.local/share/mise/installs/bun/latest/bin/bun"
-    "$HOME/.local/share/mise/shims/bun"
-    "$HOME/.asdf/shims/bun"
-    "/opt/homebrew/bin/bun"
-    "/usr/local/bin/bun"
-    "$HOME/.bun/bin/bun"
-  )
-  for c in "${candidates[@]}"; do
-    [[ -x "$c" ]] && { echo "$c"; return 0; }
-  done
-
-  return 1
-}
-
-BUN=$(find_bun) || { echo "Error: bun not found. Install from https://bun.sh" >&2; exit 1; }
-
-# Resolve symlinks to find script location
+# 解析软链，找到真实的仓库目录
 SOURCE="${BASH_SOURCE[0]}"
 while [[ -L "$SOURCE" ]]; do
   DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
@@ -52,4 +12,22 @@ while [[ -L "$SOURCE" ]]; do
 done
 SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
 
-exec "$BUN" "$SCRIPT_DIR/src/qmd.ts" "$@"
+# 找 node：先 PATH，再常见安装位置（CI 与图形界面启动的 shell 常常没有 /usr/local/bin）
+NODE_BIN="${QMD_NODE:-}"
+if [[ -z "$NODE_BIN" ]]; then
+  if command -v node >/dev/null 2>&1; then
+    NODE_BIN="$(command -v node)"
+  else
+    for candidate in /usr/local/bin/node /opt/homebrew/bin/node "$HOME/.local/bin/node" "$HOME/.nvm/current/bin/node"; do
+      [[ -x "$candidate" ]] && { NODE_BIN="$candidate"; break; }
+    done
+  fi
+fi
+
+if [[ -z "$NODE_BIN" ]]; then
+  echo "Error: 找不到 node。装 Node >= 22.6（推荐 24 LTS）：https://nodejs.org" >&2
+  exit 1
+fi
+
+exec "$NODE_BIN" --experimental-strip-types --disable-warning=ExperimentalWarning \
+  "$SCRIPT_DIR/src/qmd.ts" "$@"

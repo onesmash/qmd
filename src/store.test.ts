@@ -6,13 +6,13 @@
  * LLM operations use LlamaCpp with local GGUF models (node-llama-cpp).
  */
 
-import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach, mock, spyOn } from "bun:test";
-import { Database } from "bun:sqlite";
+import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach, mock, spyOn } from "./testing.ts";
+import { Database } from "./sqlite.ts";
 import { unlink, mkdtemp, rmdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import YAML from "yaml";
-import { disposeDefaultLlamaCpp } from "./llm.js";
+import { disposeDefaultLlamaCpp } from "./llm.ts";
 import {
   createStore,
   getDefaultDbPath,
@@ -40,8 +40,8 @@ import {
   type DocumentResult,
   type SearchResult,
   type RankedResult,
-} from "./store.js";
-import type { CollectionConfig } from "./collections.js";
+} from "./store.ts";
+import type { CollectionConfig } from "./collections.ts";
 
 // =============================================================================
 // LlamaCpp Setup
@@ -245,7 +245,7 @@ afterAll(async () => {
 describe("Path Utilities", () => {
   test("homedir returns HOME environment variable", () => {
     const result = homedir();
-    expect(result).toBe(Bun.env.HOME || "/tmp");
+    expect(result).toBe(process.env.HOME || "/tmp");
   });
 
   test("resolve handles absolute paths", () => {
@@ -254,7 +254,7 @@ describe("Path Utilities", () => {
   });
 
   test("resolve handles relative paths", () => {
-    const pwd = Bun.env.PWD || process.cwd();
+    const pwd = process.env.PWD || process.cwd();
     expect(resolve("foo")).toBe(`${pwd}/foo`);
     expect(resolve("foo", "bar")).toBe(`${pwd}/foo/bar`);
   });

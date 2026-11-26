@@ -24,13 +24,13 @@
 
           src = ./.;
 
-          nativeBuildInputs = [ pkgs.bun pkgs.makeWrapper ];
+          nativeBuildInputs = [ pkgs.nodejs_22 pkgs.makeWrapper ];
 
           buildInputs = [ pkgs.sqlite ];
 
           buildPhase = ''
             export HOME=$(mktemp -d)
-            bun install --frozen-lockfile
+            npm ci --omit=dev
           '';
 
           installPhase = ''
@@ -41,8 +41,8 @@
             cp -r src $out/lib/qmd/
             cp package.json $out/lib/qmd/
 
-            makeWrapper ${pkgs.bun}/bin/bun $out/bin/qmd \
-              --add-flags "$out/lib/qmd/src/qmd.ts" \
+            makeWrapper ${pkgs.nodejs_22}/bin/node $out/bin/qmd \
+              --add-flags "--experimental-strip-types --disable-warning=ExperimentalWarning $out/lib/qmd/src/qmd.ts" \
               --set DYLD_LIBRARY_PATH "${pkgs.sqlite.out}/lib" \
               --set LD_LIBRARY_PATH "${pkgs.sqlite.out}/lib"
           '';
@@ -68,14 +68,14 @@
 
         devShells.default = pkgs.mkShell {
           buildInputs = [
-            pkgs.bun
+            pkgs.nodejs_22
             sqliteWithExtensions
           ];
 
           shellHook = ''
             export BREW_PREFIX="''${BREW_PREFIX:-${sqliteWithExtensions.out}}"
             echo "QMD development shell"
-            echo "Run: bun src/qmd.ts <command>"
+            echo "Run: node --experimental-strip-types src/qmd.ts <command>"
           '';
         };
       }

@@ -5,8 +5,8 @@
  * Replaces node-llama-cpp with SiliconFlow API.
  */
 
-import { ApiClient } from "./llm-api";
-import { loadConfig, type ApiConfig } from "./api-config";
+import { ApiClient } from "./llm-api.ts";
+import { loadConfig, type ApiConfig } from "./api-config.ts";
 
 // =============================================================================
 // Embedding Formatting Functions
@@ -193,10 +193,13 @@ class LLMSession implements ILLMSession {
   private abortController = new AbortController();
   private timeoutId?: ReturnType<typeof setTimeout>;
 
+  private apiClient: ApiClient;
+
   constructor(
-    private apiClient: ApiClient,
+    apiClient: ApiClient,
     options: LLMSessionOptions = {}
   ) {
+    this.apiClient = apiClient;
     const { maxDuration = 600000, signal, name } = options; // 10 minutes default
 
     // Set timeout if maxDuration is specified

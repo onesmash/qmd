@@ -7,18 +7,18 @@
     "qmd": "./qmd"
   },
   "scripts": {
-    "test": "bun test",
-    "qmd": "bun src/qmd.ts",
-    "index": "bun src/qmd.ts index",
-    "vector": "bun src/qmd.ts vector",
-    "search": "bun src/qmd.ts search",
-    "vsearch": "bun src/qmd.ts vsearch",
-    "rerank": "bun src/qmd.ts rerank",
-    "link": "bun link",
-    "inspector": "npx @modelcontextprotocol/inspector bun src/qmd.ts mcp"
+    "qmd": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/qmd.ts",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test src/*.test.ts",
+    "index": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/qmd.ts index",
+    "vector": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/qmd.ts vector",
+    "search": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/qmd.ts search",
+    "vsearch": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/qmd.ts vsearch",
+    "rerank": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/qmd.ts rerank",
+    "inspector": "npx @modelcontextprotocol/inspector node src/qmd.ts mcp"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.25.1",
+    "better-sqlite3": "^13.2.0",
     "sqlite-vec": "^0.1.7-alpha.2",
     "yaml": "^2.8.2",
     "zod": "^4.2.1"
@@ -30,13 +30,10 @@
     "sqlite-vec-win32-x64": "^0.1.7-alpha.2"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "typescript": "^5.9.3"
   },
   "peerDependencies": {
     "typescript": "^5.9.3"
-  },
-  "engines": {
-    "bun": ">=1.0.0"
   },
   "keywords": [
     "markdown",
@@ -48,5 +45,8 @@
     "embeddings",
     "ollama"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.6.0"
+  }
 }

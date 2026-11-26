@@ -5,18 +5,18 @@
  * Uses mocked Ollama responses and a test database.
  */
 
-import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from "bun:test";
-import { Database } from "bun:sqlite";
+import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from "./testing.ts";
+import { Database } from "./sqlite.ts";
 import * as sqliteVec from "sqlite-vec";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { getDefaultLlamaCpp, disposeDefaultLlamaCpp } from "./llm";
-import { DEFAULT_EMBED_MODEL, DEFAULT_QUERY_MODEL, DEFAULT_RERANK_MODEL } from "./store";
+import { getDefaultLlamaCpp, disposeDefaultLlamaCpp } from "./llm.ts";
+import { DEFAULT_EMBED_MODEL, DEFAULT_QUERY_MODEL, DEFAULT_RERANK_MODEL } from "./store.ts";
 import { mkdtemp, writeFile, readdir, unlink, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import YAML from "yaml";
-import type { CollectionConfig } from "./collections";
+import type { CollectionConfig } from "./collections.ts";
 
 // =============================================================================
 // Test Database Setup
@@ -190,8 +190,8 @@ import {
   getStatus,
   DEFAULT_MULTI_GET_MAX_BYTES,
   createStore,
-} from "./store";
-import type { RankedResult } from "./store";
+} from "./store.ts";
+import type { RankedResult } from "./store.ts";
 // Note: searchResultsToMcpCsv no longer used in MCP - using structuredContent instead
 
 // =============================================================================
