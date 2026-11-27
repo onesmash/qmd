@@ -6014,7 +6014,9 @@ export async function rerank(query: string, documents: { file: string; text: str
   if (uncachedDocsByChunk.size > 0) {
     const uncachedDocs = [...uncachedDocsByChunk.values()];
     const callOptions = signal ? { model: cacheModel, signal } : { model: cacheModel };
-    const rerankResult = cacheModel.startsWith("remote-typesafe:")
+    // Any HTTP reranker (TypeSafe or OpenAI-compatible) runs inside a leased
+    // session: the pending request must finish before dispose() tears down.
+    const rerankResult = /^remote-(?:typesafe|openai-rerank):/.test(cacheModel)
       ? await withLLMSessionForLlm(llm, session => session.rerank(rerankQuery, uncachedDocs, callOptions), { signal, name: "rerank" })
       : await llm.rerank(rerankQuery, uncachedDocs, callOptions);
     signal?.throwIfAborted();

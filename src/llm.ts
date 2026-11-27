@@ -80,6 +80,7 @@ import { accessSync, constants, existsSync, mkdirSync, statSync, unlinkSync, rea
 import { createRequire } from "node:module";
 import { RemoteEmbedder, isRemoteEmbedModel, type RemoteEmbedOptions } from "./remote-embed.js";
 import { JevReranker, isJevModel, type JevRerankOptions } from "./jev.js";
+import { RemoteReranker, isRemoteRerankModel } from "./remote-rerank.js";
 
 // =============================================================================
 // Embedding Formatting Functions
@@ -549,6 +550,11 @@ export async function pullModels(
     if (isRemoteEmbedModel(model)) {
       // Validate, but never probe or download a configured HTTP embedding model.
       new RemoteEmbedder(model);
+      continue;
+    }
+    if (isRemoteRerankModel(model)) {
+      // Same rule for HTTP rerankers: configuration only, no download or probe.
+      new RemoteReranker(model);
       continue;
     }
     let refreshed = false;
@@ -1064,6 +1070,7 @@ export class LlamaCpp implements LLM {
   private generateModelUri: string;
   private rerankModelUri: string;
   private readonly jevReranker?: JevReranker;
+  private readonly remoteReranker?: RemoteReranker;
   private modelCacheDir: string;
   private expandContextSize: number;
 
@@ -1111,8 +1118,10 @@ export class LlamaCpp implements LLM {
     this.rerankModelUri = resolveRerankModel({ rerank: config.rerankModel });
     if (isJevModel(this.rerankModelUri)) {
       this.jevReranker = new JevReranker(this.rerankModelUri, config.rerankOptions);
+    } else if (isRemoteRerankModel(this.rerankModelUri)) {
+      this.remoteReranker = new RemoteReranker(this.rerankModelUri, config.rerankOptions);
     } else if (config.rerankOptions !== undefined) {
-      throw new Error("rerankOptions requires a typesafe: rerank model");
+      throw new Error("rerankOptions requires a typesafe: or http[s] remote rerank model");
     }
     this.modelCacheDir = config.modelCacheDir || MODEL_CACHE_DIR;
     this.expandContextSize = resolveExpandContextSize(config.expandContextSize);
@@ -1143,7 +1152,7 @@ export class LlamaCpp implements LLM {
   }
 
   get rerankModelName(): string {
-    return this.jevReranker?.modelName ?? this.rerankModelUri;
+    return this.remoteReranker?.modelName ?? this.jevReranker?.modelName ?? this.rerankModelUri;
   }
 
   /**
@@ -2093,6 +2102,17 @@ export class LlamaCpp implements LLM {
     documents: RerankDocument[],
     options: RerankOptions = {}
   ): Promise<RerankResult> {
+    const remoteReranker = this.remoteReranker;
+    if (remoteReranker) {
+      // HTTP rerank: same lease discipline as the local path, so dispose()
+      // cannot tear the session down while a request is still in flight.
+      return this.withOperationLease(async () => {
+        if (options.model !== undefined && options.model !== this.rerankModelName) {
+          throw new Error("Remote rerank model override does not match configured identity");
+        }
+        return remoteReranker.rerank(query, documents, options.signal);
+      });
+    }
     const jevReranker = this.jevReranker;
     if (jevReranker) {
       // Same lease discipline as the local path: the pending HTTP request and

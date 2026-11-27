@@ -24,7 +24,12 @@ export function copyRemoteEmbedOptions(options: RemoteEmbedOptions): Readonly<Re
   return Object.freeze({ dimensions: options.dimensions, revision: options.revision, apiKeyEnv: options.apiKeyEnv });
 }
 
-export function parseRemoteEmbedUri(uri: string): Readonly<{ apiBase: string; modelId: string }> {
+/**
+ * Parse `http[s]://api-base#model-id` for any OpenAI-compatible remote model.
+ * One parser for every slot: the URI grammar (no credentials, no query, model
+ * id in the fragment) is a property of the endpoint family, not of the task.
+ */
+export function parseRemoteApiUri(uri: string, kind: "embedding" | "rerank"): Readonly<{ apiBase: string; modelId: string }> {
   try {
     if (!/^https?:\/\//i.test(uri) || uri.length > 4096 || /[\s\x00-\x1f\x7f-\x9f\\]/.test(uri) || /%(?:0[0-9a-f]|1[0-9a-f]|7f)/i.test(uri)) throw new Error();
     if (uri.slice(uri.indexOf("://") + 3).split(/[/?#]/, 1)[0]!.includes("@")) throw new Error();
@@ -35,8 +40,12 @@ export function parseRemoteEmbedUri(uri: string): Readonly<{ apiBase: string; mo
     url.hash = "";
     return Object.freeze({ apiBase: url.href.replace(/\/+$/, ""), modelId });
   } catch {
-    throw new Error("Invalid remote embedding URI (expected http[s] API-base#model-id without credentials or query)");
+    throw new Error(`Invalid remote ${kind} URI (expected http[s] API-base#model-id without credentials or query)`);
   }
+}
+
+export function parseRemoteEmbedUri(uri: string): Readonly<{ apiBase: string; modelId: string }> {
+  return parseRemoteApiUri(uri, "embedding");
 }
 
 function record(value: unknown): value is Record<string, unknown> {

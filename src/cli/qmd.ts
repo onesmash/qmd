@@ -128,6 +128,7 @@ import { parseMetadataFilter, parseMetadataMatch, type MetadataFilter, type Meta
 import { hasVectorIndex, storedEmbedding } from "../vec-layout.js";
 import { RemoteEmbedder, isRemoteEmbedModel } from "../remote-embed.js";
 import { JevReranker, isJevModel } from "../jev.js";
+import { RemoteReranker, isRemoteRerankModel } from "../remote-rerank.js";
 import { disposeDefaultLlamaCpp, getDefaultLlamaCpp, setDefaultLlamaCpp, LlamaCpp, withLLMSession, pullModels, DEFAULT_MODEL_CACHE_DIR, resolveEmbedModel, resolveGenerateModel, resolveRerankModel, resolveModels, inspectGgufFile, isDarwinMetalMitigationActive } from "../llm.js";
 import {
   formatSearchResults,
@@ -2453,7 +2454,8 @@ function resolveAndValidateConfiguredModels(config: CollectionConfig): { embed: 
   if (isRemoteEmbedModel(models.embed)) new RemoteEmbedder(models.embed, current.embedOptions);
   else if (current.embedOptions !== undefined) throw new Error("embedOptions requires a remote embedding URI");
   if (isJevModel(models.rerank)) new JevReranker(models.rerank, current.rerankOptions);
-  else if (current.rerankOptions !== undefined) throw new Error("rerankOptions requires a typesafe: rerank model");
+  else if (isRemoteRerankModel(models.rerank)) new RemoteReranker(models.rerank, current.rerankOptions);
+  else if (current.rerankOptions !== undefined) throw new Error("rerankOptions requires a typesafe: or http[s] remote rerank model");
   return models;
 }
 
@@ -2485,7 +2487,10 @@ export function resolveGenerateModelForCli(): string {
 }
 
 export function resolveRerankModelForCli(): string {
-  return ensureModelsConfiguredForCli().rerank;
+  const uri = ensureModelsConfiguredForCli().rerank;
+  if (isRemoteRerankModel(uri)) return new RemoteReranker(uri, loadConfig().models?.rerankOptions).modelName;
+  if (isJevModel(uri)) return new JevReranker(uri, loadConfig().models?.rerankOptions).modelName;
+  return uri;
 }
 
 function resolveModelsForCli(): { embed: string; generate: string; rerank: string } {
